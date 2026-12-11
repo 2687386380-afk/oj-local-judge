@@ -790,6 +790,134 @@ function findBracketPair(code, mask, pos) {
   return scan(pos - 1) || scan(pos);
 }
 
+/* ==================== 粘贴 / 复制 / 缩进规范化（纯函数，零 DOM 依赖） ==================== */
+
+const INDENT_UNIT = '    ';
+const ZERO_WIDTH_RE = /[\u200B\u200C\u200D\uFEFF]/g;
+const UNICODE_SPACE_RE = /[\u00A0\u2002-\u200A]/g;
+const LEADING_IDEOGRAPHIC_RE = /^[ \u3000]+/gm;
+
+// 清洗脏空白：统一 \n、清零宽字符、NBSP / 各种 Unicode 空格转半角空格、Tab 展开成 4 个空格。
+// \u3000（全角空格）只在行首缩进区转半角，避免破坏字符串字面量里的中文空格。
+function sanitizeWhitespace(text) {
+  let s = String(text == null ? '' : text);
+  s = s.replace(/\r\n?/g, '\n');
+  s = s.replace(ZERO_WIDTH_RE, '');
+  s = s.replace(UNICODE_SPACE_RE, ' ');
+  s = s.replace(/\t/g, INDENT_UNIT);
+  s = s.replace(LEADING_IDEOGRAPHIC_RE, (m) => m.replace(/\u3000/g, ' '));
+  return s;
+}
+
+// 复制到剪贴板前再清一遍：去行尾空格 + 结尾空行，AC 后直接粘到学校 OJ 不会错位
+function cleanCodeForCopy(code) {
+  return sanitizeWhitespace(code).replace(/[ ]+$/gm, '').replace(/\n+$/, '');
+}
+
+// 多行粘贴对齐：光标前全是空白时，剥掉粘贴块的公共最小缩进，
+// 第 2 行起补齐当前行的 baseIndent，避免「第一行多缩进一次、后面行顶格 / 斜梯错位」。
+function buildPasteText(raw, value, start) {
+  const clean = sanitizeWhitespace(raw);
+  if (!clean.includes('\n')) return clean;
+
+  const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+  const before = value.slice(lineStart, start);
+  if (!/^[ \t]*$/.test(before)) return clean;
+  const baseIndent = before.replace(/\t/g, INDENT_UNIT);
+
+  const lines = clean.split('\n');
+  const meaningful = lines.filter((l) => l.trim() !== '');
+  if (!meaningful.length) return clean;
+  const commonIndent = Math.min(...meaningful.map((l) => (l.match(/^ */) || [''])[0].length));
+
+  const stripped = lines.map((l) => (l.trim() === '' ? '' : l.slice(commonIndent)));
+  return stripped[0]
+    + stripped.slice(1).map((l) => (l === '' ? '\n' : '\n' + baseIndent + l)).join('');
+}
+
+const CPP_ACCESS_LABEL_RE = /^(?:public|private|protected)\s*:/;
+const CPP_CASE_LABEL_RE = /^(?:case\b[^;]*|default)\s*:/;
+
+// 把一行里的注释 / 字符串 / 字符字面量掩成空格，只留真正参与括号配对的代码
+function maskCppLine(line, st) {
+  let out = '';
+  let i = 0;
+  const n = line.length;
+  while (i < n) {
+    const c = line[i];
+    const d = line[i + 1];
+    if (st.block) {
+      if (c === '*' && d === '/') { st.block = false; out += '  '; i += 2; continue; }
+      out += ' '; i++; continue;
+    }
+    if (st.str) {
+      if (c === '\\') { out += '  '; i += 2; continue; }
+      if (c === st.str) { st.str = null; out += ' '; i++; continue; }
+      out += ' '; i++; continue;
+    }
+    if (c === '/' && d === '/') { out += ' '.repeat(n - i); i = n; continue; }
+    if (c === '/' && d === '*') { st.block = true; out += '  '; i += 2; continue; }
+    if (c === '"' || c === "'") { st.str = c; out += ' '; i++; continue; }
+    out += c; i++;
+  }
+  return out;
+}
+
+// 按 { } 深度把整段 C++ 代码重排成规范 4 空格缩进
+function formatCppIndent(code) {
+  const src = sanitizeWhitespace(code).replace(/[ ]+$/gm, '');
+  const lines = src.split('\n');
+  const out = [];
+  const st = { block: false, str: null };
+  let depth = 0;
+  let ppContinue = false;
+
+  for (const raw of lines) {
+    const body = raw.replace(/^ +/, '');
+    if (body === '') { out.push(''); ppContinue = false; continue; }
+
+    const eff = maskCppLine(body, st);
+    st.str = null;
+    const effTrim = eff.trim();
+
+    // 预处理指令（含 \ 续行）永远顶格，且不参与括号计数
+    if (ppContinue || effTrim.startsWith('#')) {
+      ppContinue = body.endsWith('\\');
+      out.push(body);
+      continue;
+    }
+    ppContinue = false;
+
+    let k = 0;
+    while (k < eff.length && eff[k] === ' ') k++;
+    let leadClose = 0;
+    while (k < eff.length && eff[k] === '}') {
+      leadClose++;
+      k++;
+      while (k < eff.length && eff[k] === ' ') k++;
+    }
+
+    let indent = Math.max(0, depth - leadClose);
+    if (leadClose === 0
+      && (CPP_ACCESS_LABEL_RE.test(effTrim) || CPP_CASE_LABEL_RE.test(effTrim))) {
+      indent = Math.max(0, indent - 1);
+    }
+
+    let opens = 0;
+    let closes = 0;
+    for (const ch of eff) {
+      if (ch === '{') opens++;
+      else if (ch === '}') closes++;
+    }
+
+    out.push(INDENT_UNIT.repeat(indent) + body);
+    depth = Math.max(0, depth + opens - closes);
+  }
+  return out.join('\n');
+}
+
+/* ==================== 粘贴 / 复制 / 缩进规范化 结束 ==================== */
+
 /* ==================== 智能补全数据 ==================== */
 
 const SNIPPETS = [
@@ -1094,6 +1222,7 @@ class CodeEditor {
     this.onRun = opts.onRun || null;
     this.onSubmit = opts.onSubmit || null;
     this.onSave = opts.onSave || null;
+    this.onFormat = opts.onFormat || null;
     this.onPunctCheck = null;
     this.lineH = LINE_H;
     this.padTop = ED_PAD_TOP;
@@ -1146,6 +1275,7 @@ class CodeEditor {
       this.ac.update();
     });
     ta.addEventListener('keydown', (e) => this.onKeydown(e));
+    ta.addEventListener('paste', (e) => this.onPaste(e));
     for (const ev of ['click', 'keyup', 'focus', 'select']) {
       ta.addEventListener(ev, () => {
         this.renderHighlight();
@@ -1302,6 +1432,14 @@ class CodeEditor {
       return;
     }
 
+    if (e.altKey && e.shiftKey && !mod
+      && (e.code === 'KeyF' || e.key === 'F' || e.key === 'f')) {
+      e.preventDefault();
+      this.formatIndent();
+      if (this.onFormat) this.onFormat();
+      return;
+    }
+
     if (e.altKey && !mod && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       if (e.shiftKey) {
         if (e.key === 'ArrowDown') {
@@ -1367,6 +1505,36 @@ class CodeEditor {
   insertText(text) {
     const ta = this.ta;
     this.replaceRange(ta.selectionStart, ta.selectionEnd, text);
+  }
+
+  // 只取 text/plain：清洗脏空白 + 多行对齐后一次性写入，Ctrl+Z 一步撤销整次粘贴
+  onPaste(e) {
+    const cd = e.clipboardData;
+    if (!cd || typeof cd.getData !== 'function') return;
+    e.preventDefault();
+    const raw = cd.getData('text/plain');
+    if (!raw) return;
+    const ta = this.ta;
+    const text = buildPasteText(raw, ta.value, ta.selectionStart);
+    this.replaceRange(ta.selectionStart, ta.selectionEnd, text);
+    this.afterEdit();
+  }
+
+  // Shift+Alt+F：整篇按 { } 深度重排成规范 4 空格缩进
+  formatIndent() {
+    const ta = this.ta;
+    const before = ta.value;
+    const after = formatCppIndent(before);
+    if (after === before) return false;
+    const caret = Math.min(ta.selectionStart, after.length);
+    this.replaceRange(0, before.length, after);
+    ta.setSelectionRange(caret, caret);
+    this.afterEdit();
+    return true;
+  }
+
+  cleanCode() {
+    return cleanCodeForCopy(this.ta.value);
   }
 
   insertNewline() {
@@ -3711,6 +3879,17 @@ function initHotkeys() {
       return;
     }
 
+    if (e.altKey && e.shiftKey && !mod && (code === 'KeyF' || e.key === 'F' || e.key === 'f')) {
+      if (inCode) return;
+      e.preventDefault();
+      const ed = scope === 'contest' ? contestEditor : practiceEditor;
+      if (ed) {
+        ed.formatIndent();
+        flashSaveHint('已整理缩进');
+      }
+      return;
+    }
+
     if (!mod || e.altKey) return;
     if (e.key !== 'Enter' && code !== 'Enter' && code !== 'NumpadEnter') return;
     // 编辑器自己已经处理过 Ctrl(+Shift)+Enter，避免重复触发
@@ -3754,6 +3933,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     onRun: () => runCustom('practice'),
     onSubmit: () => practiceSubmit(),
     onSave: () => { if (state.practicePid) saveDraftNow(state.practicePid, false); },
+    onFormat: () => flashSaveHint('已整理缩进'),
   });
   contestEditor = new CodeEditor({
     textarea: '#code-contest',
@@ -3768,6 +3948,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     onRun: () => runCustom('contest'),
     onSubmit: () => contestSubmit(),
     onSave: () => saveContestDraft(false),
+    onFormat: () => flashSaveHint('已整理缩进'),
   });
   bindPunctChecker(practiceEditor, $('#punct-hint'), $('#btn-fix-punct'));
   bindPunctChecker(contestEditor, $('#punct-hint-contest'), $('#btn-fix-punct-contest'));
@@ -3783,6 +3964,20 @@ window.addEventListener('DOMContentLoaded', async () => {
   ];
   for (const [sel, editor] of tplButtons) {
     $(sel).addEventListener('click', () => editor.insertTemplate());
+  }
+
+  // 整理缩进 / 复制代码
+  for (const [sel, editor] of [['#btn-format-practice', practiceEditor],
+    ['#btn-format-contest', contestEditor]]) {
+    $(sel).addEventListener('click', () => {
+      editor.formatIndent();
+      flashSaveHint('已整理缩进');
+    });
+  }
+  for (const [sel, editor] of [['#btn-copy-practice', practiceEditor],
+    ['#btn-copy-contest', contestEditor]]) {
+    const btn = $(sel);
+    btn.addEventListener('click', () => copyWithFeedback(btn, editor.cleanCode(), '复制代码'));
   }
   for (const el of $$('.autopair-toggle')) {
     el.addEventListener('click', () => setAutoPair(!autoPairEnabled()));

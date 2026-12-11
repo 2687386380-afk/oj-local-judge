@@ -502,6 +502,10 @@ kbd {
   overflow-wrap: normal;
   word-break: normal;
   text-indent: 0;
+  /* Tab 一律按 4 个空格渲染，和粘贴 / 整理缩进后的文本严格一致 */
+  tab-size: 4;
+  -moz-tab-size: 4;
+  white-space: pre;
 }
 
 .editor-gutter {
@@ -514,6 +518,7 @@ kbd {
   font: 13px/var(--line-h) ui-monospace, Consolas, "Courier New", monospace;
   color: var(--gutter-text);
   user-select: none;
+  -webkit-user-select: none;
 }
 
 .gutter-inner {
@@ -563,6 +568,7 @@ kbd {
   caret-color: var(--text);
   font: 13px/var(--line-h) ui-monospace, Consolas, "Courier New", monospace;
   tab-size: 4;
+  -moz-tab-size: 4;
   white-space: pre;
   overflow: auto;
 }
@@ -580,8 +586,12 @@ kbd {
   padding: var(--ed-pad-top, 8px) var(--ed-pad-left, 12px);
   overflow: hidden;
   pointer-events: none;
+  /* 鼠标框选复制时绝不能把覆盖层的字符一起选进去 */
+  user-select: none;
+  -webkit-user-select: none;
   white-space: pre;
   tab-size: 4;
+  -moz-tab-size: 4;
   font: 13px/var(--line-h) ui-monospace, Consolas, "Courier New", monospace;
   color: var(--text);
   background: transparent;
