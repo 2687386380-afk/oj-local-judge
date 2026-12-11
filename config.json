@@ -1,0 +1,6 @@
+{
+  "gpp": "C:\\msys64\\ucrt64\\bin\\g++.exe",
+  "python": "C:\\msys64\\ucrt64\\bin\\python.exe",
+  "time_limit": 1.0,
+  "compile_time_limit": 60.0
+}

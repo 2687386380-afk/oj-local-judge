@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>本地刷题 / 机试工作台</title>
+<!-- 专属图标：钴蓝 #2563EB 圆角底 + 2px 黑描边 + 亮白 </> + 右上角翠绿 #52C41A 的 AC 圆点（base64 内联 SVG，改图需重新编码） -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3QgeD0iMS41IiB5PSIxLjUiIHdpZHRoPSIyOSIgaGVpZ2h0PSIyOSIgcng9IjciIGZpbGw9IiMyNTYzRUIiIHN0cm9rZT0iIzAwMDAwMCIgc3Ryb2tlLXdpZHRoPSIyIi8+PGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTIuNSAxMyBMNyAxOC41IEwxMi41IDI0Ii8+PHBhdGggZD0iTTE4IDEyLjUgTDE0IDI0LjUiLz48cGF0aCBkPSJNMTkuNSAxMyBMMjUgMTguNSBMMTkuNSAyNCIvPjwvZz48Y2lyY2xlIGN4PSIyNSIgY3k9IjciIHI9IjQuNSIgZmlsbD0iIzUyQzQxQSIgc3Ryb2tlPSIjMDAwMDAwIiBzdHJva2Utd2lkdGg9IjIiLz48L3N2Zz4=">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">oj-local-judge</div>
+  <nav class="mode-switch">
+    <button id="btn-mode-practice" class="mode-btn">单题练习</button>
+    <button id="btn-mode-contest" class="mode-btn">限时机试</button>
+    <button id="btn-mode-duipai" class="mode-btn">可视化对拍</button>
+  </nav>
+  <div class="clock" id="clock" hidden>--:--:--</div>
+  <span class="spacer"></span>
+  <span id="save-hint" class="muted small"></span>
+  <button id="btn-help" class="mini" type="button" title="使用说明 &amp; 反馈">? 说明 &amp; 反馈</button>
+  <button id="btn-theme" title="切换深色 / 浅色主题">浅色</button>
+  <button id="btn-finish" class="danger" hidden>结束比赛</button>
+</header>
+
+<main>
+  <!-- ==================== 单题练习 ==================== -->
+  <section id="view-practice" class="view" hidden>
+    <div class="split" id="practice-split" data-layout="all">
+      <aside class="pane pane--stmt">
+        <div class="pane-head">
+          <span>题目</span>
+          <span class="spacer"></span>
+          <button id="btn-new-problem" class="mini">新建题目</button>
+          <button id="btn-refresh-problems" class="mini">刷新</button>
+        </div>
+        <input id="problem-search" class="plist-search" type="search" autocomplete="off"
+          spellcheck="false" placeholder="搜索题号或标题（Esc 清空）">
+        <div id="practice-problem-list" class="plist"></div>
+        <div id="new-problem-form" class="np-form" hidden>
+          <div class="np-title">新建题目</div>
+          <input id="np-id" placeholder="题号（字母 / 数字 / 下划线，如 P1001）">
+          <textarea id="np-statement" placeholder="题面（Markdown，可留空后用文件编辑）" spellcheck="false"></textarea>
+          <div class="row">
+            <button id="np-preview-toggle" class="mini toggle" type="button">实时预览</button>
+            <span class="muted small">支持 $...$ / $$...$$ 数学公式</span>
+          </div>
+          <div id="np-preview" class="markdown stmt-preview" hidden></div>
+          <div id="np-samples"></div>
+          <div class="row">
+            <button id="np-add-sample" class="mini">+ 添加一组样例</button>
+            <span class="spacer"></span>
+            <input id="np-time-limit" type="number" step="0.5" min="0.1" placeholder="时限 s（可选）">
+            <button id="np-create" class="primary mini">创建</button>
+            <button id="np-cancel" class="mini">取消</button>
+          </div>
+        </div>
+
+        <div class="pane-head statement-head">
+          <span id="practice-title">题面</span>
+          <span class="spacer"></span>
+          <span id="practice-meta" class="muted small"></span>
+          <button id="btn-edit-statement" class="mini" title="二次编辑题面（Ctrl+S 保存）">编辑题面</button>
+          <button id="btn-manage-cases" class="mini" title="查看 / 新增 / 编辑 / 删除测例">管理测例</button>
+          <button id="btn-delete-problem" class="mini danger" title="删除这道题目（不可恢复）" hidden>删除题目</button>
+          <button type="button" class="mini stmt-toggle" title="Alt+Z 专注写码（隐藏题面）">收起题面</button>
+        </div>
+        <div id="practice-statement" class="markdown scroll-pane">
+          <p class="muted">从上方选择一道题目开始练习。</p>
+        </div>
+        <div id="statement-editor" class="stmt-editor" hidden>
+          <div class="stmt-toolbar">
+            <div class="seg-switch">
+              <button id="btn-stmt-edit" class="mini seg-btn active" type="button">编辑</button>
+              <button id="btn-stmt-preview" class="mini seg-btn" type="button">实时预览</button>
+            </div>
+            <span class="muted small">Markdown · 支持 $...$ / $$...$$ 公式 · Ctrl+S 保存</span>
+          </div>
+          <textarea id="statement-text" spellcheck="false" placeholder="题面（Markdown，可直接粘贴学校 OJ 题面）"></textarea>
+          <div id="statement-preview" class="markdown stmt-preview" hidden></div>
+          <div class="row">
+            <span class="spacer"></span>
+            <button id="btn-statement-save" class="primary mini">保存</button>
+            <button id="btn-statement-cancel" class="mini">取消</button>
+          </div>
+        </div>
+        <div id="case-manager" class="case-mgr" hidden>
+          <div class="case-mgr-head">
+            <span>测例管理</span>
+            <span id="case-count" class="muted small"></span>
+            <span class="spacer"></span>
+            <button id="btn-case-refresh" class="mini">刷新</button>
+            <button id="btn-case-close" class="mini">收起</button>
+          </div>
+          <div id="case-list" class="case-list"></div>
+          <div class="case-add">
+            <textarea id="case-new-in" spellcheck="false" placeholder="输入"></textarea>
+            <textarea id="case-new-out" spellcheck="false" placeholder="期望输出"></textarea>
+            <button id="btn-case-add" class="primary mini">+ 新增测例</button>
+          </div>
+        </div>
+        <div id="practice-samples"></div>
+      </aside>
+
+      <div class="splitter" id="practice-splitter" title="拖动调整栏宽（双击恢复默认比例）"></div>
+
+      <section class="pane pane--work" id="practice-work">
+        <div class="pane-head code-toolbar" id="practice-toolbar">
+          <span>代码</span>
+          <span id="punct-hint" class="punct-hint" hidden></span>
+          <button id="btn-fix-punct" class="mini warn" hidden>替换为半角</button>
+          <span class="spacer"></span>
+          <div class="layout-switch" role="group" aria-label="分屏模式切换">
+            <button type="button" class="mini layout-btn" data-layout="statement">仅看题面</button>
+            <button type="button" class="mini layout-btn" data-layout="focus">写码+评测</button>
+            <button type="button" class="mini layout-btn" data-layout="all">上下全部</button>
+          </div>
+          <button type="button" class="mini stmt-toggle" title="Alt+Z 专注写码（隐藏题面）">收起题面</button>
+          <button id="btn-tpl-practice" class="mini" title="插入基础 iostream 模板">插入模板</button>
+          <button id="btn-autopair-practice" class="mini toggle autopair-toggle on"
+            title="括号 / 引号自动配对（Auto-Close）">自动配对：开</button>
+          <label class="file-btn mini">导入 .cpp
+            <input id="file-input-practice" type="file" accept=".cpp,.cc,.cxx,.txt" hidden>
+          </label>
+          <button id="btn-run" class="mini" title="Ctrl+Enter">自测运行</button>
+          <button id="btn-submit-practice" class="primary" title="Ctrl+Shift+Enter">提交评测</button>
+          <div class="shortcut-hint">
+            <button type="button" class="mini shortcut-btn" aria-expanded="false" title="快捷键列表">快捷键</button>
+            <div class="shortcut-popover" role="tooltip">
+              <div class="sc-title">免鼠标快捷键</div>
+              <div class="sc-row"><span class="sc-keys"><kbd>Ctrl</kbd><kbd>Enter</kbd></span><span>自测运行</span></div>
+              <div class="sc-row"><span class="sc-keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Enter</kbd></span><span>提交评测</span></div>
+              <div class="sc-row"><span class="sc-keys"><kbd>Alt</kbd><kbd>Z</kbd></span><span>专注写码 / 显示题面</span></div>
+              <div class="sc-row"><span class="sc-keys"><kbd>Alt</kbd><kbd>J</kbd></span><span>折叠 / 展开底部控制台</span></div>
+              <div class="sc-row"><span class="sc-keys"><kbd>Alt</kbd><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></span><span>自测输入 / 评测结果 / 我的提交</span></div>
+              <div class="sc-row"><span class="sc-keys"><kbd>Ctrl</kbd><kbd>S</kbd></span><span>保存草稿</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="editor" id="editor-practice">
+          <div class="editor-gutter"><div class="gutter-inner" id="gutter-practice"></div></div>
+          <div class="editor-body">
+            <div class="current-line" id="curline-practice"></div>
+            <pre class="code-hl" aria-hidden="true"><code id="hl-practice"></code></pre>
+            <textarea id="code-practice" class="code-area" wrap="off" spellcheck="false"
+              autocomplete="off" autocapitalize="off"
+              placeholder="在这里写 C++ 代码。Tab 缩进 / Ctrl+Enter 自测 / Ctrl+Shift+Enter 提交 / Ctrl+S 保存草稿"></textarea>
+          </div>
+        </div>
+
+        <div class="hsplitter" id="practice-hsplitter" title="拖动调整代码区高度（双击恢复默认）"></div>
+
+        <div class="console" id="practice-console" data-scope="practice">
+          <div class="console-head">
+            <div class="console-tabs" role="tablist">
+              <button type="button" class="console-tab active" role="tab" aria-selected="true"
+                data-tab="stdin" title="Alt+1">自测输入</button>
+              <button type="button" class="console-tab" role="tab" aria-selected="false"
+                data-tab="result" title="Alt+2">评测结果<span class="verdict-dot" id="practice-verdict-dot" hidden></span></button>
+              <button type="button" class="console-tab" role="tab" aria-selected="false"
+                data-tab="history" title="Alt+3">我的提交</button>
+            </div>
+            <span class="spacer"></span>
+            <span class="muted small console-tip">Alt+1 / 2 / 3 切换</span>
+            <button type="button" class="mini console-toggle" aria-expanded="true" title="Alt+J">折叠</button>
+          </div>
+          <div class="console-body">
+            <div class="console-pane" data-pane="stdin">
+              <div class="row">
+                <span class="muted small">自定义测试数据（stdin）</span>
+                <span class="spacer"></span>
+                <button id="btn-fill-sample" class="mini" title="把样例 1 填入自测输入">填入样例</button>
+                <button id="btn-clear-stdin" class="mini">清空</button>
+              </div>
+              <textarea id="stdin-practice" class="stdin-box" wrap="off" spellcheck="false"
+                placeholder="自定义测试数据（stdin）。练习模式下可一键填入样例。"></textarea>
+            </div>
+            <div class="console-pane" data-pane="result" hidden>
+              <div id="run-result" class="run-result"></div>
+              <div class="row"><span class="muted small">测例点击可展开详情</span></div>
+              <div id="practice-result" class="result"></div>
+            </div>
+            <div class="console-pane" data-pane="history" hidden>
+              <div class="row"><span class="muted small">只显示当前题目</span></div>
+              <div id="practice-history"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ==================== 机试：选题 ==================== -->
+  <section id="view-setup" class="view" hidden>
+    <h1>开始一场模拟</h1>
+    <p class="muted">勾选题目（标准机试为 3 题），设定时长后开始。一道题的全部测例 AC 才算得分。</p>
+    <div id="problem-list" class="problem-list"></div>
+    <div class="setup-row">
+      <label class="field">时长（分钟）
+        <input id="duration" type="number" min="1" max="600" step="1" value="120">
+      </label>
+      <span id="pick-count" class="muted"></span>
+      <button id="btn-start" class="primary">开始模拟</button>
+    </div>
+    <h2>历史比赛</h2>
+    <div id="contest-list"></div>
+  </section>
+
+  <!-- ==================== 机试：比赛中 ==================== -->
+  <section id="view-contest" class="view" hidden>
+    <nav id="tabs" class="tabs"></nav>
+    <div class="split" id="contest-split" data-layout="all">
+      <div class="pane pane--stmt">
+        <div class="pane-head statement-head">
+          <span>题面</span>
+          <span class="spacer"></span>
+          <button type="button" class="mini stmt-toggle" title="Alt+Z 专注写码（隐藏题面）">收起题面</button>
+        </div>
+        <div id="statement" class="markdown scroll-pane"></div>
+      </div>
+
+      <div class="splitter" id="contest-splitter" title="拖动调整栏宽（双击恢复默认比例）"></div>
+
+      <div class="pane pane--work" id="contest-work">
+        <div class="pane-head code-toolbar" id="contest-toolbar">
+          <span id="active-title"></span>
+          <span id="punct-hint-contest" class="punct-hint" hidden></span>
+          <button id="btn-fix-punct-contest" class="mini warn" hidden>替换为半角</button>
+          <span class="spacer"></span>
+          <div class="layout-switch" role="group" aria-label="分屏模式切换">
+            <button type="button" class="mini layout-btn" data-layout="statement">仅看题面</button>
+            <button type="button" class="mini layout-btn" data-layout="focus">写码+评测</button>
+            <button type="button" class="mini layout-btn" data-layout="all">上下全部</button>
+          </div>
+          <button type="button" class="mini stmt-toggle" title="Alt+Z 专注写码（隐藏题面）">收起题面</button>
+          <button id="btn-tpl-contest" class="mini" title="插入基础 iostream 模板">插入模板</button>
+          <button id="btn-autopair-contest" class="mini toggle autopair-toggle on"
+            title="括号 / 引号自动配对（Auto-Close）">自动配对：开</button>
+          <label class="file-btn mini">导入 .cpp
+            <input id="file-input" type="file" accept=".cpp,.cc,.cxx,.txt" hidden>
+          </label>
+          <button id="btn-run-contest" class="mini" title="Ctrl+Enter">自测运行</button>
+          <button id="btn-submit" class="primary" title="Ctrl+Shift+Enter">提交评测</button>
+          <div class="shortcut-hint">
+            <button type="button" class="mini shortcut-btn" aria-expanded="false" title="快捷键列表">快捷键</button>
+            <div class="shortcut-popover" role="tooltip">
+              <div class="sc-title">免鼠标快捷键</div>
+              <div class="sc-row"><span class="sc-keys"><kbd>Ctrl</kbd><kbd>Enter</kbd></span><span>自测运行</span></div>
+              <div class="sc-row"><span class="sc-keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Enter</kbd></span><span>提交评测</span></div>
+              <div class="sc-row"><span class="sc-keys"><kbd>Alt</kbd><kbd>Z</kbd></span><span>专注写码 / 显示题面</span></div>
+              <div class="sc-row"><span class="sc-keys"><kbd>Alt</kbd><kbd>J</kbd></span><span>折叠 / 展开底部控制台</span></div>
+              <div class="sc-row"><span class="sc-keys"><kbd>Alt</kbd><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></span><span>自测输入 / 评测结果 / 提交历史</span></div>
+              <div class="sc-row"><span class="sc-keys"><kbd>Ctrl</kbd><kbd>S</kbd></span><span>保存草稿</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="editor" id="editor-contest">
+          <div class="editor-gutter"><div class="gutter-inner" id="gutter-contest"></div></div>
+          <div class="editor-body">
+            <div class="current-line" id="curline-contest"></div>
+            <pre class="code-hl" aria-hidden="true"><code id="hl-contest"></code></pre>
+            <textarea id="code-contest" class="code-area" wrap="off" spellcheck="false"
+              autocomplete="off" autocapitalize="off"
+              placeholder="机试模式：只允许自测自定义输入，不提供样例数据。"></textarea>
+          </div>
+        </div>
+
+        <div class="hsplitter" id="contest-hsplitter" title="拖动调整代码区高度（双击恢复默认）"></div>
+
+        <div class="console" id="contest-console" data-scope="contest">
+          <div class="console-head">
+            <div class="console-tabs" role="tablist">
+              <button type="button" class="console-tab active" role="tab" aria-selected="true"
+                data-tab="stdin" title="Alt+1">自测输入</button>
+              <button type="button" class="console-tab" role="tab" aria-selected="false"
+                data-tab="result" title="Alt+2">评测结果<span class="verdict-dot" id="contest-verdict-dot" hidden></span></button>
+              <button type="button" class="console-tab" role="tab" aria-selected="false"
+                data-tab="history" title="Alt+3">提交历史</button>
+            </div>
+            <span class="spacer"></span>
+            <span class="muted small console-tip">Alt+1 / 2 / 3 切换</span>
+            <button type="button" class="mini console-toggle" aria-expanded="true" title="Alt+J">折叠</button>
+          </div>
+          <div class="console-body">
+            <div class="console-pane" data-pane="stdin">
+              <div class="row">
+                <span class="muted small">机试模式不提供样例，只能手动输入</span>
+                <span class="spacer"></span>
+                <button id="btn-clear-stdin-contest" class="mini">清空</button>
+              </div>
+              <textarea id="stdin-contest" class="stdin-box" wrap="off" spellcheck="false"
+                placeholder="自定义测试数据（stdin）"></textarea>
+            </div>
+            <div class="console-pane" data-pane="result" hidden>
+              <div id="run-result-contest" class="run-result"></div>
+              <div id="result" class="result"></div>
+            </div>
+            <div class="console-pane" data-pane="history" hidden>
+              <div id="history"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 可视化对拍 ==================== -->
+  <section id="view-duipai" class="view" hidden>
+    <div class="pane dp-toolbar">
+      <div class="pane-head">
+        <span>可视化对拍实验室</span>
+        <span class="muted small">我的程序 vs 暴力对照，随机数据生成器自动造数据；抓到反例可一键沉淀成测例</span>
+        <span class="spacer"></span>
+        <button id="btn-autopair-dp" class="mini toggle autopair-toggle on"
+          title="括号 / 引号自动配对（Auto-Close）">自动配对：开</button>
+        <button id="btn-dp-demo" class="mini">一键载入 demo-sum 示例</button>
+        <button id="btn-dp-run" class="primary">开始对拍</button>
+      </div>
+      <div class="row">
+        <label class="field">组数
+          <input id="dp-count" type="number" min="1" max="200" step="1" value="50">
+        </label>
+        <label class="field">单次时限 s
+          <input id="dp-tl" type="number" min="0.1" max="10" step="0.1" value="1">
+        </label>
+        <label class="field">起始种子
+          <input id="dp-seed" type="number" step="1" value="20260101">
+        </label>
+        <label class="field">反例沉淀到
+          <select id="dp-problem"></select>
+        </label>
+        <span class="spacer"></span>
+        <span class="muted small">生成器会收到种子作为 argv[1]，可用于复现</span>
+      </div>
+    </div>
+
+    <div class="dp-grid">
+      <div class="pane">
+        <div class="pane-head">
+          <span>我的程序 my.cpp</span>
+          <span class="spacer"></span>
+          <button id="btn-tpl-dp-my" class="mini" title="插入基础 iostream 模板">插入模板</button>
+        </div>
+        <div class="editor dp-editor">
+          <div class="editor-gutter"><div class="gutter-inner" id="gutter-dp-my"></div></div>
+          <div class="editor-body">
+            <div class="current-line" id="curline-dp-my"></div>
+            <pre class="code-hl" aria-hidden="true"><code id="hl-dp-my"></code></pre>
+            <textarea id="code-dp-my" class="code-area" wrap="off" spellcheck="false"
+              autocomplete="off" autocapitalize="off"
+              placeholder="待验证的解法（可能被 Hack 的那份）"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="pane">
+        <div class="pane-head">
+          <span>暴力对照 brute.cpp</span>
+          <span class="spacer"></span>
+          <button id="btn-tpl-dp-brute" class="mini" title="插入基础 iostream 模板">插入模板</button>
+        </div>
+        <div class="editor dp-editor">
+          <div class="editor-gutter"><div class="gutter-inner" id="gutter-dp-brute"></div></div>
+          <div class="editor-body">
+            <div class="current-line" id="curline-dp-brute"></div>
+            <pre class="code-hl" aria-hidden="true"><code id="hl-dp-brute"></code></pre>
+            <textarea id="code-dp-brute" class="code-area" wrap="off" spellcheck="false"
+              autocomplete="off" autocapitalize="off"
+              placeholder="保证正确但很慢的暴力解，作为标准答案"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="pane">
+        <div class="pane-head">
+          <span>随机数据生成器 gen.py</span>
+          <span class="spacer"></span>
+          <button id="btn-tpl-dp-gen" class="mini" title="插入 Python 生成器模板">插入模板</button>
+        </div>
+        <div class="editor dp-editor">
+          <div class="editor-gutter"><div class="gutter-inner" id="gutter-dp-gen"></div></div>
+          <div class="editor-body">
+            <div class="current-line" id="curline-dp-gen"></div>
+            <pre class="code-hl" aria-hidden="true"><code id="hl-dp-gen"></code></pre>
+            <textarea id="code-dp-gen" class="code-area" wrap="off" spellcheck="false"
+              autocomplete="off" autocapitalize="off"
+              placeholder="把一组输入打印到标准输出；argv[1] 是随机种子"></textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="dp-result" class="pane dp-result"></div>
+  </section>
+
+  <!-- ==================== 复盘 ==================== -->
+  <section id="view-review" class="view" hidden>
+    <div class="review-head">
+      <button id="btn-back">返回</button>
+      <button id="btn-download" class="primary">下载 review.md</button>
+      <span id="review-path" class="muted"></span>
+    </div>
+    <div id="review-dashboard" class="review-dashboard"></div>
+    <div id="review" class="markdown"></div>
+  </section>
+</main>
+
+<div id="ac-popup" class="ac-popup" role="listbox" hidden></div>
+
+<div id="modal" class="modal" hidden>
+  <div class="modal-box">
+    <div class="modal-head">
+      <span id="modal-title"></span>
+      <button id="modal-close">关闭</button>
+    </div>
+    <pre id="modal-code"></pre>
+  </div>
+</div>
+
+<div id="help-modal" class="modal" hidden>
+  <div class="modal-box help-box" role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <div class="modal-head">
+      <span id="help-title">? 说明 &amp; 反馈</span>
+      <button id="help-close" class="mini" type="button">关闭</button>
+    </div>
+    <div id="help-body" class="help-body"></div>
+  </div>
+</div>
+
+<script src="/math.js"></script>
+<script src="/app.js"></script>
+<script src="/help.js"></script>
+</body>
+</html>

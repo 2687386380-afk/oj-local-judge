@@ -1,0 +1,265 @@
+{
+  "id": "20261210-233447",
+  "problem_ids": [
+    "demo-apb",
+    "demo-sum"
+  ],
+  "duration_seconds": 180,
+  "start_time": 1796916887.415104,
+  "end_time": 1796917067.415104,
+  "status": "finished",
+  "finished_at": 1796917094.0980952,
+  "review_path": "contests/20261210-233447/review.md",
+  "submissions": [
+    {
+      "id": 1,
+      "problem_id": "demo-apb",
+      "time": 1796916887.4184558,
+      "offset_seconds": 0,
+      "verdict": "WA",
+      "passed": 1,
+      "total": 5,
+      "time_limit": 1.0,
+      "auto_reason": "数值错误",
+      "manual_reason": null,
+      "code_path": "submissions/001_demo-apb.cpp",
+      "tests": [
+        {
+          "name": "1.in",
+          "verdict": "WA",
+          "seconds": 0.12
+        },
+        {
+          "name": "2.in",
+          "verdict": "WA",
+          "seconds": 0.008
+        },
+        {
+          "name": "3.in",
+          "verdict": "AC",
+          "seconds": 0.009
+        },
+        {
+          "name": "4.in",
+          "verdict": "WA",
+          "seconds": 0.007
+        },
+        {
+          "name": "5.in",
+          "verdict": "WA",
+          "seconds": 0.007
+        }
+      ],
+      "detail": {
+        "name": "1.in",
+        "verdict": "WA",
+        "line": 1,
+        "expected": "3",
+        "actual": "-1",
+        "returncode": null,
+        "stderr": null
+      },
+      "compile_output": ""
+    },
+    {
+      "id": 2,
+      "problem_id": "demo-apb",
+      "time": 1796916887.8687353,
+      "offset_seconds": 0,
+      "verdict": "AC",
+      "passed": 5,
+      "total": 5,
+      "time_limit": 1.0,
+      "auto_reason": null,
+      "manual_reason": null,
+      "code_path": "submissions/002_demo-apb.cpp",
+      "tests": [
+        {
+          "name": "1.in",
+          "verdict": "AC",
+          "seconds": 0.109
+        },
+        {
+          "name": "2.in",
+          "verdict": "AC",
+          "seconds": 0.007
+        },
+        {
+          "name": "3.in",
+          "verdict": "AC",
+          "seconds": 0.006
+        },
+        {
+          "name": "4.in",
+          "verdict": "AC",
+          "seconds": 0.007
+        },
+        {
+          "name": "5.in",
+          "verdict": "AC",
+          "seconds": 0.007
+        }
+      ],
+      "detail": null,
+      "compile_output": ""
+    },
+    {
+      "id": 3,
+      "problem_id": "demo-sum",
+      "time": 1796916888.2946234,
+      "offset_seconds": 0,
+      "verdict": "CE",
+      "passed": 0,
+      "total": 5,
+      "time_limit": 1.0,
+      "auto_reason": "编译错误",
+      "manual_reason": null,
+      "code_path": "submissions/003_demo-sum.cpp",
+      "tests": [],
+      "detail": null,
+      "compile_output": "D:/Projects/oj-local-judge/contests/20261210-233447/submissions/003_demo-sum.cpp: In function 'int main()':\nD:/Projects/oj-local-judge/contests/20261210-233447/submissions/003_demo-sum.cpp:3:5: error: 'cout' was not declared in this scope\n    3 |     cout << 1 << endl;\n      |     ^~~~\nD:/Projects/oj-local-judge/contests/20261210-233447/submissions/003_demo-sum.cpp:3:18: error: 'endl' was not declared in this scope\n    3 |     cout << 1 << endl;\n      |                  ^~~~"
+    },
+    {
+      "id": 4,
+      "problem_id": "demo-sum",
+      "time": 1796916888.3290462,
+      "offset_seconds": 0,
+      "verdict": "TLE",
+      "passed": 0,
+      "total": 5,
+      "time_limit": 1.0,
+      "auto_reason": "超时",
+      "manual_reason": null,
+      "code_path": "submissions/004_demo-sum.cpp",
+      "tests": [
+        {
+          "name": "1.in",
+          "verdict": "TLE",
+          "seconds": 1.015
+        },
+        {
+          "name": "2.in",
+          "verdict": "TLE",
+          "seconds": 1.02
+        },
+        {
+          "name": "3.in",
+          "verdict": "TLE",
+          "seconds": 1.016
+        },
+        {
+          "name": "4.in",
+          "verdict": "TLE",
+          "seconds": 1.02
+        },
+        {
+          "name": "5.in",
+          "verdict": "TLE",
+          "seconds": 1.019
+        }
+      ],
+      "detail": {
+        "name": "1.in",
+        "verdict": "TLE",
+        "line": null,
+        "expected": null,
+        "actual": null,
+        "returncode": null,
+        "stderr": null
+      },
+      "compile_output": ""
+    },
+    {
+      "id": 5,
+      "problem_id": "demo-sum",
+      "time": 1796916893.707605,
+      "offset_seconds": 6,
+      "verdict": "WA",
+      "passed": 3,
+      "total": 5,
+      "time_limit": 1.0,
+      "auto_reason": "数值错误",
+      "manual_reason": "数据范围/溢出",
+      "code_path": "submissions/005_demo-sum.cpp",
+      "tests": [
+        {
+          "name": "1.in",
+          "verdict": "AC",
+          "seconds": 0.126
+        },
+        {
+          "name": "2.in",
+          "verdict": "AC",
+          "seconds": 0.007
+        },
+        {
+          "name": "3.in",
+          "verdict": "AC",
+          "seconds": 0.007
+        },
+        {
+          "name": "4.in",
+          "verdict": "WA",
+          "seconds": 0.007
+        },
+        {
+          "name": "5.in",
+          "verdict": "WA",
+          "seconds": 0.007
+        }
+      ],
+      "detail": {
+        "name": "4.in",
+        "verdict": "WA",
+        "line": 1,
+        "expected": "5000050000",
+        "actual": "705082704",
+        "returncode": null,
+        "stderr": null
+      },
+      "compile_output": ""
+    },
+    {
+      "id": 6,
+      "problem_id": "demo-sum",
+      "time": 1796916894.1455235,
+      "offset_seconds": 6,
+      "verdict": "AC",
+      "passed": 5,
+      "total": 5,
+      "time_limit": 1.0,
+      "auto_reason": null,
+      "manual_reason": null,
+      "code_path": "submissions/006_demo-sum.cpp",
+      "tests": [
+        {
+          "name": "1.in",
+          "verdict": "AC",
+          "seconds": 0.123
+        },
+        {
+          "name": "2.in",
+          "verdict": "AC",
+          "seconds": 0.007
+        },
+        {
+          "name": "3.in",
+          "verdict": "AC",
+          "seconds": 0.007
+        },
+        {
+          "name": "4.in",
+          "verdict": "AC",
+          "seconds": 0.007
+        },
+        {
+          "name": "5.in",
+          "verdict": "AC",
+          "seconds": 0.007
+        }
+      ],
+      "detail": null,
+      "compile_output": ""
+    }
+  ]
+}

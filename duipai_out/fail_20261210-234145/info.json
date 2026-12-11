@@ -1,0 +1,16 @@
+{
+  "reason": "输出不一致",
+  "iteration": 3,
+  "seed": 20260104,
+  "time_limit": 1.0,
+  "my_cpp": "selftest\\sum_buggy.cpp",
+  "brute_cpp": "selftest\\sum_brute.cpp",
+  "generator": "selftest\\gen_sum.py",
+  "my_status": "OK",
+  "my_returncode": 0,
+  "brute_status": "OK",
+  "brute_returncode": 0,
+  "line": 1,
+  "brute_line": "153181",
+  "my_line": "153182"
+}

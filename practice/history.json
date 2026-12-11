@@ -1,0 +1,140 @@
+[
+  {
+    "id": 1,
+    "problem_id": "demo-apb",
+    "time": 1796978288.8775346,
+    "verdict": "AC",
+    "passed": 5,
+    "total": 5,
+    "time_limit": 1.0,
+    "reason": null,
+    "peak_memory_kb": 948,
+    "compile_output": "",
+    "compile_warnings": "",
+    "compile_seconds": 0.399,
+    "code_path": "submissions/0001_demo-apb.cpp",
+    "tests": [
+      {
+        "name": "1.in",
+        "verdict": "AC",
+        "seconds": 0.2,
+        "peak_memory_kb": 940,
+        "input_preview": "1 2\n",
+        "expected_preview": "3",
+        "actual_preview": "3"
+      },
+      {
+        "name": "2.in",
+        "verdict": "AC",
+        "seconds": 0.075,
+        "peak_memory_kb": 940,
+        "input_preview": "-5 5\n",
+        "expected_preview": "0",
+        "actual_preview": "0"
+      },
+      {
+        "name": "3.in",
+        "verdict": "AC",
+        "seconds": 0.076,
+        "peak_memory_kb": 948,
+        "input_preview": "0 0\n",
+        "expected_preview": "0",
+        "actual_preview": "0"
+      },
+      {
+        "name": "4.in",
+        "verdict": "AC",
+        "seconds": 0.075,
+        "peak_memory_kb": 944,
+        "input_preview": "1000000000 1000000000\n",
+        "expected_preview": "2000000000",
+        "actual_preview": "2000000000"
+      },
+      {
+        "name": "5.in",
+        "verdict": "AC",
+        "seconds": 0.077,
+        "peak_memory_kb": 936,
+        "input_preview": "-1000000000 -1000000000\n",
+        "expected_preview": "-2000000000",
+        "actual_preview": "-2000000000"
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "problem_id": "oj1-4-C",
+    "time": 1796982445.675422,
+    "verdict": "CE",
+    "passed": 0,
+    "total": 3,
+    "time_limit": 1.0,
+    "reason": "编译错误",
+    "peak_memory_kb": null,
+    "compile_output": "D:\\Projects\\oj-local-judge\\practice\\submissions\\0002_oj1-4-C.cpp: In function 'int main()':\nD:\\Projects\\oj-local-judge\\practice\\submissions\\0002_oj1-4-C.cpp:9:18: error: expected unqualified-id before '(' token\n    9 |     int n = size.(s);\n      |                  ^\nD:\\Projects\\oj-local-judge\\practice\\submissions\\0002_oj1-4-C.cpp:22:12: error: expected ';' before 'val'\n   22 |         cin val b0 << 16 | b1 << 8 | b2;\n      |            ^~~~\n      |            ;\nD:\\Projects\\oj-local-judge\\practice\\submissions\\0002_oj1-4-C.cpp:22:9: warning: statement has no effect [-Wunused-value]\n   22 |         cin val b0 << 16 | b1 << 8 | b2;\n      |         ^~~\nD:\\Projects\\oj-local-judge\\practice\\submissions\\0002_oj1-4-C.cpp:23:13: error: no match for 'operator&' (operand types are 'std::istream' {aka 'std::basic_istream<char>'} and 'int')\n   23 |         cin &63 c0 >> 18 | c1 >> 12 | c2 >> 6 | c3;\n      |         ~~~ ^~~\n      |         |    |\n      |         |    int\n      |         std::istream {aka std::basic_istream<char>}\n  • there are 5 candidates\n    D:\\Projects\\oj-local-judge\\practice\\submissions\\0002_oj1-4-C.cpp:23:13:\n       23 |         cin &63 c0 >> 18 | c1 >> 12 | c2 >> 6 | c3;\n          |         ~~~~^~~\n    • candidate 1: 'operator&(int, int)' (built-in)\n      • no known conversion for argument 1 from 'std::istream' {aka 'std::basic_istream<char>'} to 'int'\nIn file included from C:/msys64/ucrt64/include/c++/16.1.0/bits/memory_resource.h:40,\n                 from C:/msys64/ucrt64/include/c++/16.1.0/string:83,\n                 from C:/msys64/ucrt64/include/c++/16.1.0/bits/locale_classes.h:43,\n                 from C:/msys64/ucrt64/include/c++/16.1.0/bits/ios_base.h:43,\n                 from C:/msys64/ucrt64/include/c++/16.1.0/ios:46,\n                 from C:/msys64/ucrt64/include/c++/16.1.0/bits/ostream.h:43,\n                 from C:/msys64/ucrt64/include/c++/16.1.0/ostream:42,\n                 from C:/msys64/ucrt64/include/c++/16.1.0/iostream:43,\n                 from D:\\Projects\\oj-local-judge\\practice\\submissions\\0002_oj1-4-C.cpp:1:\n    • candidate 2: 'constexpr std::byte std::operator&(byte, byte)'\n      C:/msys64/ucrt64/include/c++/16.1.0/cstddef:146:3:\n        146 |   operator&(byte __l, byte __r) noexcept\n            |   ^~~~~~~~\n      • no known conversion for argument 1 from 'std::istream' {aka 'std::basic_istream<char>'} to 'std::byte'\n        C:/msys64/ucrt64/include/c++/16.1.0/cstddef:146:18:\n          146 |   operator&(byte __l, byte __r) noexcept\n              |             ~~~~~^~~\n    • candidate 3: 'constexpr std::_Ios_Fmtflags std::operator&(_Ios_Fmtflags, _Ios_Fmtflags)'\n      C:/msys64/ucrt64/include/c++/16.1.0/bits/ios_base.h:86:3:\n         86 |   operator&(_Ios_Fmtflags __a, _Ios_Fmtflags __b) _GLIBCXX_NOTHROW\n            |   ^~~~~~~~\n      • no known conversion for argument 1 from 'std::istream' {aka 'std::basic_istream<char>'} to 'std::_Ios_Fmtflags'\n        C:/msys64/ucrt64/include/c++/16.1.0/bits/ios_base.h:86:27:\n           86 |   operator&(_Ios_Fmtflags __a, _Ios_Fmtflags __b) _GLIBCXX_NOTHROW\n              |             ~~~~~~~~~~~~~~^~~\n    • candidate 4: 'constexpr std::_Ios_Openmode std::operator&(_Ios_Openmode, _Ios_Openmode)'\n      C:/msys64/ucrt64/include/c++/16.1.0/bits/ios_base.h:145:3:\n        145 |   operator&(_Ios_Openmode __a, _Ios_Openmode __b) _GLIBCXX_NOTHROW\n            |   ^~~~~~~~\n      • no known conversion for argument 1 from 'std::istream' {aka 'std::basic_istream<char>'} to 'std::_Ios_Openmode'\n        C:/msys64/ucrt64/include/c++/16.1.0/bits/ios_base.h:145:27:\n          145 |   operator&(_Ios_Openmode __a, _Ios_Openmode __b) _GLIBCXX_NOTHROW\n              |             ~~~~~~~~~~~~~~^~~\n    • candidate 5: 'constexpr std::_Ios_Iostate std::operator&(_Ios_Iostate, _Ios_Iostate)'\n      C:/msys64/ucrt64/include/c++/16.1.0/bits/ios_base.h:192:3:\n        192 |   operator&(_Ios_Iostate __a, _Ios_Iostate __b) _GLIBCXX_NOTHROW\n            |   ^~~~~~~~\n      • no known conversion for …",
+    "compile_warnings": "",
+    "compile_seconds": 0.26,
+    "code_path": "submissions/0002_oj1-4-C.cpp",
+    "tests": []
+  },
+  {
+    "id": 3,
+    "problem_id": "oj1-4-C",
+    "time": 1796984182.0486193,
+    "verdict": "CE",
+    "passed": 0,
+    "total": 3,
+    "time_limit": 1.0,
+    "reason": "编译错误",
+    "peak_memory_kb": null,
+    "compile_output": "D:\\Projects\\oj-local-judge\\practice\\submissions\\0003_oj1-4-C.cpp: In function 'int main()':\nD:\\Projects\\oj-local-judge\\practice\\submissions\\0003_oj1-4-C.cpp:9:15: error: invalid use of member 'std::__cxx11::basic_string<_CharT, _Traits, _Alloc>::size() const [with _CharT = char; _Traits = std::char_traits<char>; _Alloc = std::allocator<char>; size_type = long long unsigned int]' (did you forget the '&' ?)\n    9 |     int n = s.size.();\n      |             ~~^~~~",
+    "compile_warnings": "",
+    "compile_seconds": 0.28,
+    "code_path": "submissions/0003_oj1-4-C.cpp",
+    "tests": []
+  },
+  {
+    "id": 4,
+    "problem_id": "oj1-4-C",
+    "time": 1796984626.7809777,
+    "verdict": "AC",
+    "passed": 3,
+    "total": 3,
+    "time_limit": 1.0,
+    "reason": null,
+    "peak_memory_kb": 940,
+    "compile_output": "",
+    "compile_warnings": "",
+    "compile_seconds": 0.416,
+    "code_path": "submissions/0004_oj1-4-C.cpp",
+    "tests": [
+      {
+        "name": "1.in",
+        "verdict": "AC",
+        "seconds": 0.177,
+        "peak_memory_kb": 932,
+        "input_preview": "Man\n",
+        "expected_preview": "TWFu",
+        "actual_preview": "TWFu"
+      },
+      {
+        "name": "2.in",
+        "verdict": "AC",
+        "seconds": 0.052,
+        "peak_memory_kb": 940,
+        "input_preview": "M\n",
+        "expected_preview": "TQ==",
+        "actual_preview": "TQ=="
+      },
+      {
+        "name": "3.in",
+        "verdict": "AC",
+        "seconds": 0.055,
+        "peak_memory_kb": 924,
+        "input_preview": "Ma\n",
+        "expected_preview": "TWE=",
+        "actual_preview": "TWE="
+      }
+    ]
+  }
+]
