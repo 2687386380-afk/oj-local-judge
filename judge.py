@@ -54,7 +54,8 @@ def resolve_time_limit(pdir, cfg, override=None):
     return float(cfg.get("time_limit", 1.0))
 
 
-def judge(problem_id, cpp_path, time_limit=None, cfg=None, details=False):
+def judge(problem_id, cpp_path, time_limit=None, cfg=None, details=False,
+          std=None, optimize=None):
     cfg = cfg or ojlib.load_config()
     pdir = ojlib.problem_dir(problem_id)
     if not pdir.is_dir():
@@ -82,7 +83,7 @@ def judge(problem_id, cpp_path, time_limit=None, cfg=None, details=False):
     build = ojlib.new_build_dir()
     try:
         exe = build / "prog.exe"
-        comp = ojlib.compile_cpp(cpp, exe, cfg)
+        comp = ojlib.compile_cpp(cpp, exe, cfg, std=std, optimize=optimize)
         result["compile"] = {
             "ok": comp["ok"],
             "output": comp["output"],
@@ -219,12 +220,16 @@ def main(argv=None):
     parser.add_argument("problem", help="题号，对应 problems/<题号>/")
     parser.add_argument("cpp", help="要评测的 C++ 源文件")
     parser.add_argument("--tl", type=float, default=None, help="时间限制（秒），默认取 config.json")
+    parser.add_argument("--std", choices=ojlib.ALLOWED_CPP_STANDARDS, default=None,
+                        help="C++ 标准，默认 c++17")
+    parser.add_argument("--no-o2", action="store_true", help="关掉 -O2 优化（默认开）")
     parser.add_argument("--json", action="store_true", help="输出 JSON，便于脚本处理")
     parser.add_argument("--show-input", action="store_true", help="失败时打印该测例输入")
     args = parser.parse_args(argv)
 
     try:
-        res = judge(args.problem, args.cpp, args.tl)
+        res = judge(args.problem, args.cpp, args.tl,
+                    std=args.std, optimize=not args.no_o2)
     except ojlib.JudgeError as exc:
         print(f"错误：{exc}", file=sys.stderr)
         return 2

@@ -47,6 +47,9 @@ DUIPAI_MAX_COUNT = 200             # 一次对拍最多跑多少组
 DUIPAI_MAX_TL = 10.0               # 单次运行的时限上限（秒）
 DUIPAI_WALL_LIMIT = 180.0          # 整场对拍的墙钟上限，防止卡死
 MAX_CASE_BYTES = 1024 * 1024       # 单个测例文件的大小上限
+MAX_BATCH_BYTES = 4 * 1024 * 1024  # 批量导入一次粘贴的文本上限
+MAX_BATCH_CASES = 100              # 批量导入一次最多多少组
+BATCH_MARKER_RE = re.compile(r"^\s*===\s*(IN|OUT)\s*===\s*$", re.IGNORECASE)
 
 MANUAL_REASONS = [
     "边界条件",
@@ -115,6 +118,82 @@ def test_records(res):
         item["seconds"] = round(t["seconds"], 3)
         out.append(item)
     return out
+
+
+def compile_options(body):
+    """从请求体里取出编译选项并做白名单校验，返回 (std, optimize)。
+
+    非法值一律抛 JudgeError（400），绝不把用户输入拼进 g++ 命令行。
+    """
+    return ojlib.normalize_compile_options(body.get("std"), body.get("optimize"))
+
+
+def normalize_case_text(text):
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    return text if (text.endswith("\n") or not text) else text + "\n"
+
+
+def _trim_blank_edges(lines):
+    while lines and not lines[0].strip():
+        lines.pop(0)
+    while lines and not lines[-1].strip():
+        lines.pop()
+    return lines
+
+
+def parse_batch_cases(text):
+    """把「=== IN === / === OUT ===」分隔的文本拆成 [(输入, 期望输出)]。
+
+    格式（标记大小写不敏感，标记前后允许空行）：
+        === IN ===
+        1 2
+        === OUT ===
+        3
+        === IN ===
+        ...
+    """
+    if not isinstance(text, str):
+        raise ojlib.JudgeError("批量导入内容必须是字符串")
+    if not text.strip():
+        raise ojlib.JudgeError("批量导入内容为空")
+    if len(text.encode("utf-8")) > MAX_BATCH_BYTES:
+        raise ojlib.JudgeError("批量导入内容太大（上限 4MB）")
+
+    sections = []          # [[标记, [正文行]]]
+    for number, line in enumerate(text.replace("\r\n", "\n").replace("\r", "\n").split("\n"), 1):
+        marker = BATCH_MARKER_RE.match(line)
+        if marker:
+            sections.append([marker.group(1).upper(), []])
+            continue
+        if not sections:
+            if line.strip():
+                raise ojlib.JudgeError(f"第 {number} 行不是 === IN === / === OUT === 分隔标记")
+            continue
+        sections[-1][1].append(line)
+
+    if not sections:
+        raise ojlib.JudgeError("没有找到 === IN === / === OUT === 分隔标记")
+    for index, (kind, _lines) in enumerate(sections):
+        want = "IN" if index % 2 == 0 else "OUT"
+        if kind != want:
+            raise ojlib.JudgeError(f"第 {index // 2 + 1} 组的分隔标记顺序不对：应为 === {want} ===")
+    if len(sections) % 2:
+        raise ojlib.JudgeError(f"第 {len(sections) // 2 + 1} 组缺少 === OUT ===")
+
+    groups = []
+    for index in range(0, len(sections), 2):
+        number = index // 2 + 1
+        data = "\n".join(_trim_blank_edges(sections[index][1]))
+        expected = "\n".join(_trim_blank_edges(sections[index + 1][1]))
+        if not data.strip() and not expected.strip():
+            raise ojlib.JudgeError(f"第 {number} 组输入和期望输出不能同时为空")
+        if (len(data.encode("utf-8")) > MAX_CASE_BYTES
+                or len(expected.encode("utf-8")) > MAX_CASE_BYTES):
+            raise ojlib.JudgeError(f"第 {number} 组测例太大（上限 1MB）")
+        groups.append((data, expected))
+    if len(groups) > MAX_BATCH_CASES:
+        raise ojlib.JudgeError(f"一次最多导入 {MAX_BATCH_CASES} 组测例")
+    return groups
 
 
 # ---------- 比赛存取 ----------
@@ -695,6 +774,7 @@ def api_submit(cid, body):
             raise ojlib.JudgeError("代码为空")
         if len(code) > MAX_CODE_CHARS:
             raise ojlib.JudgeError("代码太长")
+        std, optimize = compile_options(body)
 
         index = len(contest["submissions"]) + 1
         rel_path = f"submissions/{index:03d}_{pid}.cpp"
@@ -704,11 +784,14 @@ def api_submit(cid, body):
             f.write(code)
 
         try:
-            res = judge_mod.judge(pid, path, cfg=_cfg(), details=True)
+            res = judge_mod.judge(pid, path, cfg=_cfg(), details=True,
+                                  std=std, optimize=optimize)
         except ojlib.JudgeError as exc:
             raise ojlib.JudgeError(f"评测失败：{exc}")
 
         submission = make_submission(contest, pid, rel_path, res, now)
+        submission["std"] = std
+        submission["optimize"] = optimize
         contest["submissions"].append(submission)
         save_contest(contest)
         return {"submission": submission, "contest": contest_state(contest)}
@@ -777,6 +860,7 @@ def api_run_custom(body):
         raise ojlib.JudgeError("代码为空")
     if len(code) > MAX_CODE_CHARS:
         raise ojlib.JudgeError("代码太长")
+    std, optimize = compile_options(body)
     stdin_text = body.get("stdin", "")
     if stdin_text is None:
         stdin_text = ""
@@ -799,13 +883,15 @@ def api_run_custom(body):
         with open(src, "w", encoding="utf-8", newline="\n") as f:
             f.write(code)
         exe = build / "prog.exe"
-        comp = ojlib.compile_cpp(src, exe, _cfg())
+        comp = ojlib.compile_cpp(src, exe, _cfg(), std=std, optimize=optimize)
         payload = {
             "compile": {
                 "ok": comp["ok"],
                 "output": ojlib.clip(comp["output"], STREAM_LIMIT),
                 "warnings": ojlib.clip(comp.get("warnings") or "", STREAM_LIMIT),
                 "seconds": round(comp["seconds"], 3),
+                "std": std,
+                "optimize": optimize,
             },
             "run": None,
         }
@@ -935,6 +1021,7 @@ def api_duipai_run(body):
     except (TypeError, ValueError):
         raise ojlib.JudgeError("起始种子必须是整数")
 
+    std, optimize = compile_options(body)
     cfg = _cfg()
     result = {
         "stage": "compile",
@@ -968,7 +1055,7 @@ def api_duipai_run(body):
         exes = {}
         for key, label in (("my", "我的程序"), ("brute", "暴力对照")):
             exe = build / f"{key}.exe"
-            comp = ojlib.compile_cpp(sources[key], exe, cfg)
+            comp = ojlib.compile_cpp(sources[key], exe, cfg, std=std, optimize=optimize)
             result["compile"][key] = _compile_payload(comp)
             if not comp["ok"]:
                 result["error"] = f"{label}编译失败"
@@ -1103,6 +1190,57 @@ def api_add_case(pid, body):
     }
 
 
+def api_batch_add_cases(pid, body):
+    """一次粘贴多组「=== IN === / === OUT ===」文本，批量创建测例文件。"""
+    pdir = ojlib.problem_dir(pid)
+    if not pdir.is_dir():
+        raise ojlib.JudgeError(f"题目不存在：{pid}")
+    groups = parse_batch_cases(body.get("text"))
+
+    tdir = pdir / "tests"
+    written = []
+    created = []
+    with CASE_LOCK:
+        tdir.mkdir(parents=True, exist_ok=True)
+        numbers = [int(f.stem) for f in tdir.iterdir()
+                   if f.is_file() and f.suffix == ".in" and f.stem.isdigit()]
+        index = max(numbers) + 1 if numbers else 1
+        try:
+            for data, expected in groups:
+                while (tdir / f"{index}.in").exists() or (tdir / f"{index}.out").exists():
+                    index += 1
+                fin, fout = tdir / f"{index}.in", tdir / f"{index}.out"
+                for path, text in ((fin, data), (fout, expected)):
+                    with open(path, "x", encoding="utf-8", newline="\n") as f:
+                        f.write(normalize_case_text(text))
+                    written.append(path)
+                created.append({
+                    "name": fin.name,
+                    "input": normalize_case_text(data),
+                    "output": normalize_case_text(expected),
+                })
+                index += 1
+        except OSError as exc:
+            for path in written:
+                try:
+                    path.unlink()
+                except OSError:
+                    pass
+            raise ojlib.JudgeError(f"写入测例失败：{exc}")
+        tests = len(ojlib.collect_tests(pdir))
+
+    return {
+        "problem": {
+            "id": pid,
+            "title": ojlib.problem_title(pdir),
+            "tests": tests,
+            "time_limit": judge_mod.resolve_time_limit(pdir, _cfg()),
+        },
+        "cases": created,
+        "created": len(created),
+    }
+
+
 # ---------- 单题练习 ----------
 
 def practice_history_path():
@@ -1159,6 +1297,7 @@ def api_practice_submit(body):
         raise ojlib.JudgeError("代码为空")
     if len(code) > MAX_CODE_CHARS:
         raise ojlib.JudgeError("代码太长")
+    std, optimize = compile_options(body)
 
     with PRACTICE_LOCK:
         history = load_practice_history()
@@ -1176,7 +1315,7 @@ def api_practice_submit(body):
         save_practice_history(history)
 
     try:
-        res = judge_mod.judge(pid, path, cfg=_cfg(), details=True)
+        res = judge_mod.judge(pid, path, cfg=_cfg(), details=True, std=std, optimize=optimize)
     except Exception:
         with PRACTICE_LOCK:
             history = load_practice_history()
@@ -1185,6 +1324,8 @@ def api_practice_submit(body):
         raise
 
     record = make_practice_record(sid, pid, rel_path, res, time.time())
+    record["std"] = std
+    record["optimize"] = optimize
     with PRACTICE_LOCK:
         history = load_practice_history()
         for index, item in enumerate(history):
@@ -1346,6 +1487,7 @@ POST_ROUTES = [
     ("POST", re.compile(r"/api/contests/([^/]+)/finish"), lambda cid, body: api_finish(cid)),
     ("POST", re.compile(r"/api/problems"), lambda body: api_create_problem(body)),
     ("POST", re.compile(r"/api/problems/([^/]+)/add_case"), api_add_case),
+    ("POST", re.compile(r"/api/problems/([^/]+)/cases/batch"), api_batch_add_cases),
     ("POST", re.compile(r"/api/run_custom"), lambda body: api_run_custom(body)),
     ("POST", re.compile(r"/api/practice/submit"), lambda body: api_practice_submit(body)),
     ("POST", re.compile(r"/api/duipai/run"), lambda body: api_duipai_run(body)),

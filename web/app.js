@@ -1974,6 +1974,333 @@ function applyCompileMarkers(editor, sub) {
   editor.setMarkers(map);
 }
 
+/* ==================== 代码行级 Diff（纯函数 + 纯 DOM 渲染） ==================== */
+
+const DIFF_DP_LIMIT = 4000000;   // 中间段走 LCS DP 的格子数上限，超出退化成整段替换
+const DIFF_MAX_ROWS = 4000;      // 最多渲染多少行，超出只给提示
+const DIFF_CONTEXT = 3;          // 「只看改动」时每处改动前后各保留几行
+
+function diffSplitLines(text) {
+  const norm = String(text == null ? '' : text).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const lines = norm.split('\n');
+  if (lines.length && lines[lines.length - 1] === '') lines.pop();
+  return lines;
+}
+
+// 行级 Diff：先剥掉公共前后缀，中间段用 LCS 还原最小改动序列。
+// 返回 [{type: 'same'|'add'|'del', oldNo, newNo, text}]，行号从 1 开始，缺失为 null。
+function diffLines(oldText, newText) {
+  const a = diffSplitLines(oldText);
+  const b = diffSplitLines(newText);
+  const rows = [];
+  let start = 0;
+  while (start < a.length && start < b.length && a[start] === b[start]) start++;
+  let endA = a.length;
+  let endB = b.length;
+  while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) { endA--; endB--; }
+
+  for (let i = 0; i < start; i++) {
+    rows.push({ type: 'same', oldNo: i + 1, newNo: i + 1, text: a[i] });
+  }
+
+  const midA = a.slice(start, endA);
+  const midB = b.slice(start, endB);
+  if (midA.length && midB.length && midA.length * midB.length <= DIFF_DP_LIMIT) {
+    const m = midA.length;
+    const n = midB.length;
+    const w = n + 1;
+    const dp = new Int32Array((m + 1) * w);
+    for (let i = m - 1; i >= 0; i--) {
+      for (let j = n - 1; j >= 0; j--) {
+        dp[i * w + j] = midA[i] === midB[j]
+          ? dp[(i + 1) * w + j + 1] + 1
+          : Math.max(dp[(i + 1) * w + j], dp[i * w + j + 1]);
+      }
+    }
+    let i = 0;
+    let j = 0;
+    while (i < m && j < n) {
+      if (midA[i] === midB[j]) {
+        rows.push({ type: 'same', oldNo: start + i + 1, newNo: start + j + 1, text: midA[i] });
+        i++; j++;
+      } else if (dp[(i + 1) * w + j] >= dp[i * w + j + 1]) {
+        rows.push({ type: 'del', oldNo: start + i + 1, newNo: null, text: midA[i] });
+        i++;
+      } else {
+        rows.push({ type: 'add', oldNo: null, newNo: start + j + 1, text: midB[j] });
+        j++;
+      }
+    }
+    for (; i < m; i++) rows.push({ type: 'del', oldNo: start + i + 1, newNo: null, text: midA[i] });
+    for (; j < n; j++) rows.push({ type: 'add', oldNo: null, newNo: start + j + 1, text: midB[j] });
+  } else {
+    for (let i = 0; i < midA.length; i++) {
+      rows.push({ type: 'del', oldNo: start + i + 1, newNo: null, text: midA[i] });
+    }
+    for (let j = 0; j < midB.length; j++) {
+      rows.push({ type: 'add', oldNo: null, newNo: start + j + 1, text: midB[j] });
+    }
+  }
+
+  for (let i = 0; i < a.length - endA; i++) {
+    rows.push({ type: 'same', oldNo: endA + i + 1, newNo: endB + i + 1, text: a[endA + i] });
+  }
+  return rows;
+}
+
+function diffStats(rows) {
+  let added = 0;
+  let removed = 0;
+  let same = 0;
+  for (const row of rows) {
+    if (row.type === 'add') added++;
+    else if (row.type === 'del') removed++;
+    else same++;
+  }
+  return { added, removed, same };
+}
+
+// 只保留改动行及其上下文，被跳过的连续未改动行压成一条 gap 记录。
+function diffFocusRows(rows, context) {
+  const keep = new Array(rows.length).fill(false);
+  for (let i = 0; i < rows.length; i++) {
+    if (rows[i].type === 'same') continue;
+    for (let k = Math.max(0, i - context); k <= Math.min(rows.length - 1, i + context); k++) {
+      keep[k] = true;
+    }
+  }
+  const out = [];
+  let last = -1;
+  for (let i = 0; i < rows.length; i++) {
+    if (!keep[i]) continue;
+    if (last >= 0 && i - last > 1) out.push({ type: 'gap', skipped: i - last - 1 });
+    out.push(rows[i]);
+    last = i;
+  }
+  return out;
+}
+
+// 纯 DOM 构造：只用 createElement + textContent，代码里的尖括号永远只是文本。
+function buildCodeDiffView(opts) {
+  const o = opts || {};
+  const rows = diffLines(o.oldText, o.newText);
+  const stats = diffStats(rows);
+
+  const wrap = document.createElement('div');
+  wrap.className = 'code-diff';
+
+  const head = document.createElement('div');
+  head.className = 'code-diff-head';
+  const title = document.createElement('span');
+  title.className = 'code-diff-title';
+  title.textContent = (o.oldTitle || '旧版本') + ' → ' + (o.newTitle || '新版本');
+  const stat = document.createElement('span');
+  stat.className = 'code-diff-stat';
+  stat.textContent = '+' + stats.added + ' / -' + stats.removed;
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'mini code-diff-toggle';
+
+  const body = document.createElement('div');
+  body.className = 'code-diff-body';
+
+  let onlyChanges = o.onlyChanges !== false;
+  const paint = () => {
+    toggle.textContent = onlyChanges ? '显示全部' : '只看改动';
+    body.textContent = '';
+    if (!stats.added && !stats.removed) {
+      const empty = document.createElement('p');
+      empty.className = 'muted small';
+      empty.textContent = '两份代码逐行完全一致。';
+      body.append(empty);
+      return;
+    }
+    const shown = onlyChanges ? diffFocusRows(rows, DIFF_CONTEXT) : rows;
+    const table = document.createElement('table');
+    table.className = 'code-diff-table';
+    const thead = document.createElement('thead');
+    const headRow = document.createElement('tr');
+    for (const label of ['旧', '新', '', '代码']) {
+      const th = document.createElement('th');
+      th.textContent = label;
+      headRow.append(th);
+    }
+    thead.append(headRow);
+    const tbody = document.createElement('tbody');
+    let rendered = 0;
+    for (const row of shown) {
+      if (rendered >= DIFF_MAX_ROWS) break;
+      const tr = document.createElement('tr');
+      if (row.type === 'gap') {
+        tr.className = 'gap';
+        const cell = document.createElement('td');
+        cell.colSpan = 4;
+        cell.textContent = '⋯ 省略 ' + row.skipped + ' 行未改动 ⋯';
+        tr.append(cell);
+      } else {
+        tr.className = row.type;
+        const oldNo = document.createElement('td');
+        oldNo.className = 'ln';
+        oldNo.textContent = row.oldNo == null ? '' : String(row.oldNo);
+        const newNo = document.createElement('td');
+        newNo.className = 'ln';
+        newNo.textContent = row.newNo == null ? '' : String(row.newNo);
+        const mark = document.createElement('td');
+        mark.className = 'mk';
+        mark.textContent = row.type === 'add' ? '+' : (row.type === 'del' ? '-' : ' ');
+        const src = document.createElement('td');
+        src.className = 'src';
+        src.textContent = row.text;
+        tr.append(oldNo, newNo, mark, src);
+      }
+      tbody.append(tr);
+      rendered++;
+    }
+    table.append(thead, tbody);
+    body.append(table);
+    if (shown.length > rendered) {
+      const note = document.createElement('p');
+      note.className = 'muted small';
+      note.textContent = '内容过长，只显示前 ' + rendered + ' 行。';
+      body.append(note);
+    }
+  };
+
+  toggle.addEventListener('click', () => { onlyChanges = !onlyChanges; paint(); });
+  head.append(title, stat, toggle);
+  wrap.append(head, body);
+  paint();
+  return wrap;
+}
+
+/* ==================== 代码行级 Diff 结束 ==================== */
+
+/* ==================== 提交记录代码对比 ==================== */
+
+let diffState = null;   // { sid, mode }：当前打开的对比
+
+function previousSubmissionOf(sid) {
+  const mine = state.practiceHistory.filter(
+    (x) => x.problem_id === state.practicePid && x.id < sid);
+  if (!mine.length) return null;
+  return mine.reduce((a, b) => (a.id > b.id ? a : b));
+}
+
+async function fetchPracticeCode(sid) {
+  const data = await api('/api/practice/submissions/' + sid);
+  return { sub: data.submission, code: data.code || '' };
+}
+
+function closeCodeDiff() {
+  diffState = null;
+  const box = $('#code-diff');
+  if (!box) return;
+  box.hidden = true;
+  box.textContent = '';
+}
+
+function renderCodeDiff(box, payload) {
+  box.textContent = '';
+  const prev = previousSubmissionOf(diffState.sid);
+  box.append(
+    h('div', { class: 'code-diff-actions' },
+      h('span', { class: 'muted small' }, '对比基准：提交 #' + diffState.sid),
+      h('span', { class: 'spacer' }),
+      h('button', {
+        class: 'mini' + (diffState.mode === 'editor' ? ' active' : ''),
+        type: 'button',
+        onclick: () => openCodeDiff(diffState.sid, 'editor'),
+      }, '对比当前编辑器'),
+      h('button', {
+        class: 'mini' + (diffState.mode === 'prev' ? ' active' : ''),
+        type: 'button',
+        disabled: !prev,
+        title: prev ? '' : '这次提交之前没有更早的提交',
+        onclick: () => openCodeDiff(diffState.sid, 'prev'),
+      }, '对比上一发提交'),
+      h('button', { class: 'mini', type: 'button', onclick: closeCodeDiff }, '关闭')),
+    buildCodeDiffView(payload));
+}
+
+// mode = 'editor'：历史提交 vs 当前编辑器；mode = 'prev'：上一发提交 vs 这次提交。
+async function openCodeDiff(sid, mode) {
+  const box = $('#code-diff');
+  if (!box) return;
+  const prev = mode === 'prev' ? previousSubmissionOf(sid) : null;
+  if (mode === 'prev' && !prev) { alert('这次提交之前没有更早的提交可对比'); return; }
+
+  box.hidden = false;
+  box.textContent = '';
+  box.append(h('p', { class: 'muted small' }, '正在读取代码…'));
+  try {
+    const clicked = await fetchPracticeCode(sid);
+    let payload;
+    if (mode === 'prev') {
+      const older = await fetchPracticeCode(prev.id);
+      payload = {
+        oldText: older.code,
+        oldTitle: `提交 #${older.sub.id}（${older.sub.verdict}）`,
+        newText: clicked.code,
+        newTitle: `提交 #${clicked.sub.id}（${clicked.sub.verdict}）`,
+      };
+    } else {
+      payload = {
+        oldText: clicked.code,
+        oldTitle: `提交 #${clicked.sub.id}（${clicked.sub.verdict}）`,
+        newText: practiceEditor ? practiceEditor.value : '',
+        newTitle: '当前编辑器',
+      };
+    }
+    diffState = { sid, mode };
+    renderCodeDiff(box, payload);
+  } catch (e) {
+    box.textContent = '';
+    box.append(h('p', { class: 'v-wa small' }, '读取代码失败：' + e.message));
+  }
+}
+
+/* ==================== 编译选项（C++ 标准 / -O2） ==================== */
+
+const CPP_STD_KEY = 'oj_cpp_std';
+const CPP_OPT_KEY = 'oj_cpp_opt';
+const CPP_STD_CHOICES = ['c++17', 'c++20'];
+
+function readCompileOptions() {
+  let std = 'c++17';
+  let optimize = true;
+  try {
+    const savedStd = localStorage.getItem(CPP_STD_KEY);
+    if (CPP_STD_CHOICES.includes(savedStd)) std = savedStd;
+    if (localStorage.getItem(CPP_OPT_KEY) === '0') optimize = false;
+  } catch (e) { /* 忽略 */ }
+  return { std, optimize };
+}
+
+function syncCompileControls() {
+  const { std, optimize } = readCompileOptions();
+  for (const sel of $$('.cpp-std-select')) sel.value = std;
+  for (const btn of $$('.cpp-opt-toggle')) {
+    btn.classList.toggle('on', optimize);
+    btn.textContent = optimize ? '-O2：开' : '-O2：关';
+  }
+}
+
+function initCompileOptions() {
+  syncCompileControls();
+  for (const sel of $$('.cpp-std-select')) {
+    sel.addEventListener('change', () => {
+      writeStore(CPP_STD_KEY, CPP_STD_CHOICES.includes(sel.value) ? sel.value : 'c++17');
+      syncCompileControls();
+    });
+  }
+  for (const btn of $$('.cpp-opt-toggle')) {
+    btn.addEventListener('click', () => {
+      writeStore(CPP_OPT_KEY, readCompileOptions().optimize ? '0' : '1');
+      syncCompileControls();
+    });
+  }
+}
+
 /* ==================== 自测运行 ==================== */
 
 function renderRunResult(box, data) {
@@ -2038,7 +2365,8 @@ async function runCustom(mode) {
   try {
     const data = await api('/api/run_custom', {
       method: 'POST',
-      body: JSON.stringify({ code, stdin: stdinEl.value, time_limit: tl }),
+      body: JSON.stringify(Object.assign(
+        { code, stdin: stdinEl.value, time_limit: tl }, readCompileOptions())),
     });
     renderRunResult(box, data);
   } catch (e) {
@@ -2206,6 +2534,7 @@ async function openPracticeProblem(pid) {
   try { localStorage.setItem('oj_practice_pid', pid); } catch (e) { /* 忽略 */ }
   renderPracticeList();
   resetStatementPanels();
+  closeCodeDiff();
   state.practiceStatementRaw = '';
 
   const p = problemById(pid);
@@ -2347,6 +2676,11 @@ function renderPracticeHistory() {
     h('td', {}, x.peak_memory_kb == null ? '—' : x.peak_memory_kb + ' KB'),
     h('td', {}, h('button', {
       class: 'link',
+      title: '和当前编辑器里的代码做行级对比',
+      onclick: (ev) => { ev.stopPropagation(); openCodeDiff(x.id, 'editor'); },
+    }, '对比'),
+    h('button', {
+      class: 'link',
       onclick: (ev) => { ev.stopPropagation(); viewPracticeCode(x.id); },
     }, '代码'))));
   box.append(h('table', { class: 'table' },
@@ -2388,7 +2722,8 @@ async function practiceSubmit() {
   try {
     const data = await api('/api/practice/submit', {
       method: 'POST',
-      body: JSON.stringify({ problem_id: state.practicePid, code }),
+      body: JSON.stringify(Object.assign(
+        { problem_id: state.practicePid, code }, readCompileOptions())),
     });
     saveDraftNow(state.practicePid, true);
     applyCompileMarkers(practiceEditor, data.submission);
@@ -2682,6 +3017,29 @@ async function addCaseFromPanel() {
   }
 }
 
+async function batchImportCases() {
+  const pid = state.practicePid;
+  if (!pid) { alert('先选一道题'); return; }
+  const text = $('#case-batch-text').value;
+  if (!text.trim()) { alert('先粘贴要导入的测例'); return; }
+  const btn = $('#btn-case-batch');
+  btn.disabled = true;
+  try {
+    const data = await api(`/api/problems/${encodeURIComponent(pid)}/cases/batch`, {
+      method: 'POST',
+      body: JSON.stringify({ text }),
+    });
+    $('#case-batch-text').value = '';
+    syncProblemCount(pid, data.problem.tests);
+    await loadCases();
+    flashSaveHint(`已批量导入 ${data.created} 组测例`);
+  } catch (e) {
+    alert('批量导入失败：' + e.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 async function deleteCase(name) {
   const pid = state.practicePid;
   if (!pid) return;
@@ -2828,7 +3186,9 @@ async function runDuipai() {
   try {
     const data = await api('/api/duipai/run', {
       method: 'POST',
-      body: JSON.stringify({ my_code: my, brute_code: brute, gen_code: gen, count, time_limit: tl, seed }),
+      body: JSON.stringify(Object.assign(
+        { my_code: my, brute_code: brute, gen_code: gen, count, time_limit: tl, seed },
+        readCompileOptions())),
     });
     state.duipaiResult = data;
     renderDuipaiResult(data);
@@ -3390,7 +3750,7 @@ async function contestSubmit() {
   try {
     const data = await api(`/api/contests/${encodeURIComponent(state.contest.id)}/submit`, {
       method: 'POST',
-      body: JSON.stringify({ problem_id: pid, code }),
+      body: JSON.stringify(Object.assign({ problem_id: pid, code }, readCompileOptions())),
     });
     setContest(data.contest);
     applyCompileMarkers(contestEditor, data.submission);
@@ -4047,6 +4407,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   $('#btn-case-refresh').addEventListener('click', loadCases);
   $('#btn-case-close').addEventListener('click', () => { $('#case-manager').hidden = true; });
   $('#btn-case-add').addEventListener('click', addCaseFromPanel);
+  $('#btn-case-batch').addEventListener('click', batchImportCases);
 
   // 机试模式
   $('#btn-start').addEventListener('click', startContest);
@@ -4083,6 +4444,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   initRowResizer('contest');
   initConsoles();
   initLayout();
+  initCompileOptions();
   initShortcutHints();
   initHotkeys();
   initEditorResizeObserver();

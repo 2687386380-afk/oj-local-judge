@@ -33,6 +33,11 @@ DEFAULT_CONFIG = {
 PROBLEM_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 MAX_DISPLAY = 200
 
+# 编译选项白名单：std 只认这两个值，optimize 只认真正的 bool，其余一律拒绝。
+# 参数最终会拼进 g++ 命令行，所以绝不能接受任何带空格 / 分号 / 管道的内容。
+ALLOWED_CPP_STANDARDS = ("c++17", "c++20")
+DEFAULT_CPP_STD = "c++17"
+
 _IS_WINDOWS = os.name == "nt"
 _SPAWN_LOCK = threading.Lock()   # 只在 CreateProcess 窗口内持锁，屏蔽崩溃弹窗并保证继承
 
@@ -602,13 +607,35 @@ def _compile_failure(message, cmd, started, stderr_text=""):
     }
 
 
-def compile_cpp(cpp_path, exe_path, cfg):
+def normalize_compile_options(std=None, optimize=None):
+    """校验并补全编译选项，返回 (std, optimize)。
+
+    std 必须是 ALLOWED_CPP_STANDARDS 里的字符串，optimize 必须是 bool；
+    两者都是白名单，绝不透传任何用户输入到 g++ 命令行。
+    """
+    if std is None:
+        std = DEFAULT_CPP_STD
+    if not isinstance(std, str) or std not in ALLOWED_CPP_STANDARDS:
+        raise JudgeError(
+            f"不支持的 C++ 标准：{std!r}（只允许 {' / '.join(ALLOWED_CPP_STANDARDS)}）")
+    if optimize is None:
+        optimize = True
+    if not isinstance(optimize, bool):
+        raise JudgeError(f"optimize 必须是布尔值：{optimize!r}")
+    return std, optimize
+
+
+def compile_cpp(cpp_path, exe_path, cfg, std=None, optimize=None):
     gpp = resolve_tool(cfg, "gpp")
+    std, optimize = normalize_compile_options(std, optimize)
     exe_path = Path(exe_path)
     exe_path.parent.mkdir(parents=True, exist_ok=True)
     if exe_path.exists():
         exe_path.unlink()
-    cmd = [gpp, "-std=c++17", "-O2", "-Wall", "-Wextra", "-o", str(exe_path), str(cpp_path)]
+    cmd = [gpp, f"-std={std}"]
+    if optimize:
+        cmd.append("-O2")
+    cmd += ["-Wall", "-Wextra", "-o", str(exe_path), str(cpp_path)]
     limit = float(cfg.get("compile_time_limit", 60.0))
     started = time.perf_counter()
     if _IS_WINDOWS:

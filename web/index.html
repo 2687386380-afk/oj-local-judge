@@ -99,6 +99,17 @@
             <textarea id="case-new-out" spellcheck="false" placeholder="期望输出"></textarea>
             <button id="btn-case-add" class="primary mini">+ 新增测例</button>
           </div>
+          <details class="case-batch" id="case-batch">
+            <summary>批量导入（一次粘贴多组）</summary>
+            <div class="muted small">每组用 <code>=== IN ===</code> / <code>=== OUT ===</code> 分隔，
+              标记独占一行，一次可以粘贴任意多组：</div>
+            <textarea id="case-batch-text" spellcheck="false"
+              placeholder="=== IN ===&#10;1 2&#10;=== OUT ===&#10;3&#10;=== IN ===&#10;5 7&#10;=== OUT ===&#10;12"></textarea>
+            <div class="row">
+              <span class="spacer"></span>
+              <button id="btn-case-batch" class="primary mini" type="button">批量导入</button>
+            </div>
+          </details>
         </div>
         <div id="practice-samples"></div>
       </aside>
@@ -127,6 +138,14 @@
           <label class="file-btn mini">导入 .cpp
             <input id="file-input-practice" type="file" accept=".cpp,.cc,.cxx,.txt" hidden>
           </label>
+          <span class="compile-switch" role="group" aria-label="编译选项">
+            <select id="cpp-std-practice" class="mini cpp-std-select" title="C++ 标准（自动记住）">
+              <option value="c++17">C++17</option>
+              <option value="c++20">C++20</option>
+            </select>
+            <button type="button" id="btn-opt-practice" class="mini toggle cpp-opt-toggle on"
+              title="-O2 优化开关（自动记住）">-O2：开</button>
+          </span>
           <button id="btn-run" class="mini" title="Ctrl+Enter">自测运行</button>
           <button id="btn-submit-practice" class="primary" title="Ctrl+Shift+Enter">提交评测</button>
           <div class="shortcut-hint">
@@ -189,6 +208,7 @@
             <div class="console-pane" data-pane="history" hidden>
               <div class="row"><span class="muted small">只显示当前题目</span></div>
               <div id="practice-history"></div>
+              <div id="code-diff" class="code-diff-panel" hidden></div>
             </div>
           </div>
         </div>
@@ -249,6 +269,14 @@
           <label class="file-btn mini">导入 .cpp
             <input id="file-input" type="file" accept=".cpp,.cc,.cxx,.txt" hidden>
           </label>
+          <span class="compile-switch" role="group" aria-label="编译选项">
+            <select id="cpp-std-contest" class="mini cpp-std-select" title="C++ 标准（自动记住）">
+              <option value="c++17">C++17</option>
+              <option value="c++20">C++20</option>
+            </select>
+            <button type="button" id="btn-opt-contest" class="mini toggle cpp-opt-toggle on"
+              title="-O2 优化开关（自动记住）">-O2：开</button>
+          </span>
           <button id="btn-run-contest" class="mini" title="Ctrl+Enter">自测运行</button>
           <button id="btn-submit" class="primary" title="Ctrl+Shift+Enter">提交评测</button>
           <div class="shortcut-hint">
@@ -322,6 +350,14 @@
         <span>可视化对拍实验室</span>
         <span class="muted small">我的程序 vs 暴力对照，随机数据生成器自动造数据；抓到反例可一键沉淀成测例</span>
         <span class="spacer"></span>
+        <span class="compile-switch" role="group" aria-label="编译选项">
+          <select id="cpp-std-duipai" class="mini cpp-std-select" title="C++ 标准（自动记住）">
+            <option value="c++17">C++17</option>
+            <option value="c++20">C++20</option>
+          </select>
+          <button type="button" id="btn-opt-duipai" class="mini toggle cpp-opt-toggle on"
+            title="-O2 优化开关（自动记住）">-O2：开</button>
+        </span>
         <button id="btn-autopair-dp" class="mini toggle autopair-toggle on"
           title="括号 / 引号自动配对（Auto-Close）">自动配对：开</button>
         <button id="btn-dp-demo" class="mini">一键载入 demo-sum 示例</button>
